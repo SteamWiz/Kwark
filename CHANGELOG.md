@@ -2,6 +2,21 @@
 
 <!-- version list -->
 
+## v4.0.0 (2026-12-29)
+
+### Features
+
+- Remove kwark transcribe CLI command ([#26](https://github.com/SteamWiz/Kwark/pull/26),
+  [`f9500bd`](https://github.com/SteamWiz/Kwark/commit/f9500bd2f3295d5782684c27db0fd62800e4ce67))
+
+### Breaking Changes
+
+- The `kwark transcribe` CLI command and the `kwark-transcribe-model` config setting have been
+  removed. `kwark.ai.transcribe` and `kwark.ai.TRANSCRIBE_DISCLAIMER` remain supported public
+  library API with an unchanged signature. Use `filez4eva transcribe` (SteamWiz/Filez4Eva) for
+  command-line transcription.
+
+
 ## v3.0.1 (2026-10-08)
 
 ### Bug Fixes
