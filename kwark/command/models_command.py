@@ -4,7 +4,8 @@ from kwark.ai_services.anthropic_ai_service import AnthropicAIService
 
 
 class ModelsCommand(KwarkCommand):
-    """List available Anthropic AI models. Note this is hard-coded to work with Anthropic."""
+    """List available Anthropic AI models. Note this is hard-coded to work
+    with Anthropic."""
 
     name = 'models'
 

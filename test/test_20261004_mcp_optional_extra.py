@@ -3,6 +3,7 @@ import importlib
 import sys
 from unittest.mock import patch
 
+from wizlib.outcome import Failed
 from wizlib.test_case import WizLibTestCase
 from wizlib.config_handler import ConfigHandler
 
@@ -104,10 +105,12 @@ class TestMCPOptionalExtra(WizLibTestCase):
                 self.patch_stream('prompt: Hello'), \
                 self.patchout(), \
                 patch(MOCK_AI_SERVICE, lambda *a, **k: MockAI()):
-            with self.assertRaises(RuntimeError) as ctx:
+            with self.assertRaises(Failed) as ctx:
                 app.parse_run('activate')
-        self.assertIn("kwark[mcp]", str(ctx.exception))
-        self.assertIn("'mcp' package is not installed", str(ctx.exception))
+        error = ctx.exception.__cause__
+        self.assertIsInstance(error, RuntimeError)
+        self.assertIn("kwark[mcp]", str(error))
+        self.assertIn("'mcp' package is not installed", str(error))
 
     def test_activate_with_input_mcp_fails_clearly(self):
         app = self.new_app()
@@ -116,9 +119,10 @@ class TestMCPOptionalExtra(WizLibTestCase):
                 self.patch_stream(yaml_input), \
                 self.patchout(), \
                 patch(MOCK_AI_SERVICE, lambda *a, **k: MockAI()):
-            with self.assertRaises(RuntimeError) as ctx:
+            with self.assertRaises(Failed) as ctx:
                 app.parse_run('activate')
-        self.assertIn("kwark[mcp]", str(ctx.exception))
+        self.assertIsInstance(ctx.exception.__cause__, RuntimeError)
+        self.assertIn("kwark[mcp]", str(ctx.exception.__cause__))
 
     def test_chat_with_mcp_fails_clearly(self):
         app = self.new_app(kwark_mcp=['python server.py'])
@@ -126,9 +130,10 @@ class TestMCPOptionalExtra(WizLibTestCase):
                 self.patch_stream('prompt: Hello'), \
                 self.patchout(), \
                 patch(MOCK_AI_SERVICE, lambda *a, **k: MockAI()):
-            with self.assertRaises(RuntimeError) as ctx:
+            with self.assertRaises(Failed) as ctx:
                 app.parse_run('chat')
-        self.assertIn("kwark[mcp]", str(ctx.exception))
+        self.assertIsInstance(ctx.exception.__cause__, RuntimeError)
+        self.assertIn("kwark[mcp]", str(ctx.exception.__cause__))
 
     def test_start_exits_nonzero_with_message(self):
         kwark = importlib.import_module('kwark')

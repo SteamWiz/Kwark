@@ -45,7 +45,8 @@ class TestMCPServerStdio(WizLibTestCase):
         self.assertIsNone(result['prompt'])
         self.assertEqual(1, len(result['mcp_servers']))
         self.assertEqual("python", result['mcp_servers'][0]["command"])
-        self.assertEqual(["/path/to/server.py"], result['mcp_servers'][0]["args"])
+        self.assertEqual(["/path/to/server.py"],
+                         result['mcp_servers'][0]["args"])
 
     def test_parse_yaml_input_with_prompt_and_mcp(self):
         """Test parsing YAML with both prompt and MCP"""
@@ -59,7 +60,8 @@ mcp:
         self.assertEqual("What time is it?", result['prompt'])
         self.assertEqual(2, len(result['mcp_servers']))
         self.assertEqual("python", result['mcp_servers'][0]["command"])
-        self.assertEqual(["/path/to/server1.py"], result['mcp_servers'][0]["args"])
+        self.assertEqual(["/path/to/server1.py"],
+                         result['mcp_servers'][0]["args"])
         self.assertEqual("node", result['mcp_servers'][1]["command"])
         self.assertEqual(["/path/to/server2.js", "arg1", "arg2"],
                          result['mcp_servers'][1]["args"])
@@ -261,7 +263,7 @@ mcp:
         m.call_tool = AsyncMock(side_effect=Exception("Test error"))
 
         toolset = AnthropicToolset(mcp_clients=[m])
-        
+
         with MockAnthropicSDK.patch():
             service = AnthropicAIService(api_key='fake', toolset=toolset)
             r = service._run_mcp_tool("bad", {})
@@ -279,7 +281,8 @@ mcp:
 
         with self.patch_stream(""):
             cmd = ChatCommand(app)
-            cmd.handle_vals()
+            cmd.prepare()
+            cmd.start_mcp()
 
             # Should not have toolset
             self.assertFalse(hasattr(cmd, 'toolset') and cmd.toolset)
@@ -296,7 +299,8 @@ mcp:
             app = KwarkApp()
             app.config = ConfigHandler.fake(kwark_api_anthropic_key='fake')
             cmd = ChatCommand(app)
-            cmd.handle_vals()
+            cmd.prepare()
+            cmd.start_mcp()
 
             # Should not have toolset
             self.assertFalse(hasattr(cmd, 'toolset') and cmd.toolset)
@@ -312,7 +316,8 @@ mcp:
             app = KwarkApp()
             app.config = ConfigHandler.fake(kwark_api_anthropic_key='fake')
             cmd = ChatCommand(app)
-            cmd.handle_vals()
+            cmd.prepare()
+            cmd.start_mcp()
 
             # Should have initial_prompt set
             self.assertEqual("Hello, AI!", cmd.initial_prompt)
@@ -454,7 +459,8 @@ mcp:
                 return w
 
             cmd._connect_and_discover = mock_connect
-            cmd.handle_vals()
+            cmd.prepare()
+            cmd.start_mcp()
 
             # Should have called ui.send with error
             self.assertTrue(app.ui.send.called)
@@ -517,7 +523,8 @@ mcp:
 
         with self.patch_stream(yaml):
             cmd = ChatCommand(app)
-            cmd.handle_vals()
+            cmd.prepare()
+            cmd.start_mcp()
 
             try:
                 # Should have created toolset with MCP tools

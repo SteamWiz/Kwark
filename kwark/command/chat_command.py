@@ -16,6 +16,9 @@ class ChatCommand(AICommand):
 
     name = 'chat'
 
+    # A REPL: it needs a person at a terminal, so protocol mode refuses it
+    interactive = True
+
     def _init_mcp_clients(self, server_configs):
         """Initialize MCP clients from server configurations
 
@@ -70,43 +73,51 @@ class ChatCommand(AICommand):
             raise Exception(
                 f"{wrapper.command} {' '.join(wrapper.args)}: {str(e)}")
 
-    def handle_vals(self):
-        """Override to parse MCP config and set up toolset"""
-        super().handle_vals()
+    def prepare(self):
+        """Parse the YAML input and work out the MCP servers. Nothing is
+        started here: prepare() may run more than once and must have no
+        lasting side effects, so the MCP clients start in execute() (see
+        start_mcp())."""
+        super().prepare()
 
         # Parse YAML input for prompt and MCP servers
         input_data = parse_yaml_input(self.app.stream.text)
         self.initial_prompt = input_data['prompt']
-        
+
         # Get MCP servers from config file (kwark-mcp)
         config_mcp_list = self.app.config.get('kwark-mcp') or []
         config_mcp_servers = parse_mcp_servers(config_mcp_list)
-        
-        # Merge MCP servers from both sources
-        all_mcp_servers = config_mcp_servers + input_data['mcp_servers']
 
-        # Only initialize MCP if servers present
-        if all_mcp_servers:
+        # Merge MCP servers from both sources
+        self.mcp_servers = config_mcp_servers + input_data['mcp_servers']
+
+        if self.mcp_servers:
             # Fail clearly if the optional mcp extra is not installed
             from kwark.ai_services.mcp_client import require_mcp
             require_mcp()
 
-            # Create event loop for MCP operations
-            self.mcp_loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(self.mcp_loop)
+    def start_mcp(self):
+        """Start the MCP clients (connections and subprocesses) for the
+        servers found by prepare() and build the toolset. Called from
+        execute()."""
+        self.toolset = None  # Use default
+        self.mcp_loop = None
+        if not self.mcp_servers:
+            return
 
-            # Initialize MCP clients
-            mcp_clients = self._init_mcp_clients(all_mcp_servers)
+        # Create event loop for MCP operations
+        self.mcp_loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(self.mcp_loop)
 
-            # Create toolset with MCP clients
-            try:
-                self.toolset = AnthropicToolset(mcp_clients=mcp_clients)
-            except ValueError as e:
-                self.app.ui.send(f"Error: {e}", emphasis=Emphasis.ERROR)
-                self.toolset = AnthropicToolset()
-        else:
-            self.toolset = None  # Use default
-            self.mcp_loop = None
+        # Initialize MCP clients
+        mcp_clients = self._init_mcp_clients(self.mcp_servers)
+
+        # Create toolset with MCP clients
+        try:
+            self.toolset = AnthropicToolset(mcp_clients=mcp_clients)
+        except ValueError as e:
+            self.app.ui.send(f"Error: {e}", emphasis=Emphasis.ERROR)
+            self.toolset = AnthropicToolset()
 
     @cached_property
     def ai_service(self):
@@ -126,8 +137,11 @@ class ChatCommand(AICommand):
     @AICommand.wrap
     def execute(self):
         # Use the initial prompt from YAML input if present
-        initial_message = self.initial_prompt.strip() if self.initial_prompt else None
+        initial_message = self.initial_prompt.strip() \
+            if self.initial_prompt else None
 
+        # Start MCP clients, if any, before the AI service is created
+        self.start_mcp()
         try:
             self.ai_service.chat(self.app.ui, initial_message=initial_message)
         finally:

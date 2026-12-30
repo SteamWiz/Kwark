@@ -7,6 +7,7 @@ from kwark.command import KwarkCommand
 
 
 class KwarkApp(WizApp):
+    """Tap into AI brilliance from a simple shell command"""
 
     base = KwarkCommand
     name = 'kwark'
