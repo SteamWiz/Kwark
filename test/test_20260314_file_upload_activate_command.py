@@ -2,6 +2,7 @@ import os
 import tempfile
 from unittest.mock import Mock, patch, call
 
+from wizlib.outcome import Failed
 from wizlib.test_case import WizLibTestCase
 from wizlib.config_handler import ConfigHandler
 
@@ -274,13 +275,15 @@ class TestFileUploadActivateCommand(WizLibTestCase):
                     self.patchout(), \
                     self.patcherr(), \
                     patch_ai_service(m):
-                with self.assertRaises(
-                        RuntimeError) as ctx:
+                # WizLib 5 run() raises Failed, with the command's error
+                # as the cause (the CLI prints the cause and exits 1)
+                with self.assertRaises(Failed) as ctx:
                     a.parse_run('activate')
 
-            self.assertIn(
-                'Error uploading file', str(ctx.exception))
-            self.assertIn('503', str(ctx.exception))
+            error = ctx.exception.__cause__
+            self.assertIsInstance(error, RuntimeError)
+            self.assertIn('Error uploading file', str(error))
+            self.assertIn('503', str(error))
             mi.query_with_tools_ui.assert_not_called()
             mi.delete_file.assert_not_called()
         finally:
@@ -321,8 +324,9 @@ class TestFileUploadActivateCommand(WizLibTestCase):
                         '_cleanup_mcp_clients',
                         autospec=True,
                         side_effect=real_cleanup) as c:
-                with self.assertRaises(RuntimeError):
+                with self.assertRaises(Failed) as ctx:
                     a.parse_run('activate')
+            self.assertIsInstance(ctx.exception.__cause__, RuntimeError)
 
             c.assert_called_once()
             mi.query_with_tools_ui.assert_not_called()

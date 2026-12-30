@@ -1,31 +1,22 @@
 from functools import cached_property
 from wizlib.command import WizCommand
-from wizlib.parser import WizParser
+from wizlib.inputs import Input
 
 from kwark.ai_services import AIService
 
 
-class KwarkUsageError(Exception):
-    """A missing or invalid command-line argument. Raised from handle_vals
-    instead of making an argument required in argparse: WizLib's --help still
-    enforces required arguments, and its fallback to the default command then
-    reports a misleading 'unrecognized arguments' error. WizApp.start prints
-    this to stderr and exits with status 1."""
-
-
 class KwarkCommand(WizCommand):
 
-    default = 'null'
     ai_service_type = 'anthropic'
 
-    @classmethod
-    def add_args(cls, parser: WizParser):
-        super().add_args(parser)
-        parser.add_argument('--api-key', '-k')
+    api_key: str = Input(
+        name='api-key', short='k',
+        help='Anthropic API key (default: the kwark-api-anthropic-key ' +
+        'setting, or the SDK default)')
 
-    def handle_vals(self):
-        super().handle_vals()
-        if not self.provided('api_key'):  # Fixed: use 'api_key' not 'api-key'
+    def prepare(self):
+        super().prepare()
+        if not self.provided('api_key'):
             if key := self.app.config.get('kwark-api-anthropic-key'):
                 self.api_key = key
 
@@ -37,17 +28,20 @@ class AICommand(KwarkCommand):
     # the AI service default. Override per command.
     default_model = None
 
-    @classmethod
-    def add_args(cls, parser: WizParser):
-        super().add_args(parser)
-        parser.add_argument('--model', '-m')
+    model: str = Input(
+        short='m',
+        help='AI model to use (default: the kwark-model setting, or ' +
+        'the command\'s default model)')
 
-    def handle_vals(self):
-        super().handle_vals()
+    def fallback_model(self):
+        """The model when none is given: the kwark-model setting, then the
+        class default. Override for a different chain."""
+        return self.app.config.get('kwark-model') or self.default_model
+
+    def prepare(self):
+        super().prepare()
         if not self.provided('model'):
-            self.model = (
-                self.app.config.get('kwark-model') or self.default_model
-            )
+            self.model = self.fallback_model()
 
     @cached_property
     def ai_service(self):
@@ -93,8 +87,3 @@ class PromptBasedCommand(AICommand):
     def get_input_type(self):
         """Override this to customize the input type in status messages."""
         return "input text"
-
-
-class NullCommand(KwarkCommand):
-
-    name = 'null'

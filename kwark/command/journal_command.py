@@ -29,9 +29,14 @@ class JournalCommand(AICommand):
 
     name = 'journal'
 
-    def handle_vals(self):
-        super().handle_vals()
+    # Opens an editor and asks whether to add another entry, so it needs a
+    # person at a terminal; protocol mode refuses it
+    interactive = True
+
+    def prepare(self):
+        super().prepare()
         journal_dir = self.app.config.get('kwark-journal-dir')
+        # A setting, not an input, so not something need() can ask for
         if not journal_dir:
             raise CommandCancellation(
                 "Error: journal-dir is not configured"
@@ -70,6 +75,9 @@ class JournalCommand(AICommand):
                 )
                 print(entry + '\n\n' + feedback, end='')
             print('\n\n', end='')
+            # Commands normally leave asking to the CLI, but this loop is
+            # part of an interactive session (interactive = True), which
+            # only ever runs with a person at the terminal
             chooser = Chooser('Add another entry?', 'continue', [
                 Choice('continue', 'cC'),
                 Choice('stop', 'sS'),

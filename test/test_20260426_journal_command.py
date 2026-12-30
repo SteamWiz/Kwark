@@ -4,6 +4,7 @@ import unittest
 from datetime import date
 from unittest.mock import Mock, patch
 
+from wizlib.outcome import Cancelled
 from wizlib.test_case import WizLibTestCase
 from wizlib.config_handler import ConfigHandler
 
@@ -182,7 +183,9 @@ class TestJournalCommand(WizLibTestCase):
             self.assertTrue(os.path.exists(summary_path))
 
     def test_missing_journal_dir_config(self):
-        """Command prints error when journal-dir is not configured."""
+        """Command is cancelled when journal-dir is not configured. In
+        WizLib 5, run() raises Cancelled; the CLI prints its message to
+        stderr."""
         with patch('sys.stdin.isatty', return_value=True):
             app = KwarkApp()
             app.config = ConfigHandler.fake(
@@ -192,12 +195,12 @@ class TestJournalCommand(WizLibTestCase):
         with \
                 self.patch_stream(''), \
                 self.patchout(), \
-                self.patcherr() as err, \
+                self.patcherr(), \
                 patch_ai_service():
-            app.parse_run('journal')
+            with self.assertRaises(Cancelled) as ctx:
+                app.parse_run('journal')
 
-        err.seek(0)
-        self.assertIn('journal-dir', err.read())
+        self.assertIn('journal-dir', str(ctx.exception))
 
     def test_missing_journal_files_no_error(self):
         """Command does not fail when no journal files exist yet."""
@@ -219,7 +222,6 @@ class TestJournalCommand(WizLibTestCase):
                     patch(SUBPROC_TARGET, side_effect=noop_editor), \
                     self.patch_ttyin('s'):
                 app.parse_run('journal')
-
 
     def test_temp_file_contains_date_header(self):
         """Entry file is created empty."""
@@ -314,7 +316,6 @@ class TestJournalCommand(WizLibTestCase):
             self.assertTrue(
                 captured[0][1].endswith('20260426-temp.md')
             )
-
 
     def test_ai_feedback_queried_when_entry_not_empty(self):
         """AI is queried for feedback when user enters journal content."""
@@ -618,7 +619,6 @@ class TestJournalCommand(WizLibTestCase):
             self.assertIn('brand new entry', prompt_arg)
             # new entry should appear only once in the prompt
             self.assertEqual(1, prompt_arg.count('brand new entry'))
-
 
     def test_continue_loops_back_to_editor(self):
         """Pressing continue runs the editor a second time."""

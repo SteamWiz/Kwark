@@ -19,6 +19,8 @@ And several convenience commands:
 
 All commands use the Anthropic API and require an API key.
 
+Name the command every time: running `kwark` with no command starts [protocol mode](#protocol-mode) rather than a default command. If you are upgrading from Kwark 4, see [Migrating to Kwark 5 (WizLib 5)](#migrating-to-kwark-5-wizlib-5).
+
 ## Main Commands
 
 ### Chat Command
@@ -51,6 +53,8 @@ EOF
 ```
 
 In chat mode, type your messages and the AI will respond while maintaining conversation context. The conversation continues until you type `quit`, `exit`, or `bye` to end the session, or use Ctrl+C to interrupt.
+
+`chat` is interactive, so it needs a person at a terminal and is not available in [protocol mode](#protocol-mode).
 
 ### Activate Command
 
@@ -213,7 +217,7 @@ cat note.md | kwark extract -S schema.yaml -i 'Extract the sender and the amount
 
 Options:
 
-- `--schema` (`-S`, required): path to a file containing the JSON Schema, written in YAML or JSON. The top-level schema must be a mapping with `type: object`.
+- `--schema` (`-S`, required): path to a file containing the JSON Schema, written in YAML or JSON. The top-level schema must be a mapping with `type: object`. If it is left out and you are at a terminal, Kwark asks for it (`Schema file:`). Without a terminal (in a script or pipeline), Kwark writes `missing schema: Schema file` to standard error and exits with status 2.
 - `--instructions` (`-i`): optional instructions describing the task, added to the system prompt.
 - `--model` (`-m`): the model to use (see below).
 
@@ -260,6 +264,8 @@ kwark:
 - Monthly journal: `<journal-dir>/<YYYY>/<YYYY><MM>-journal.md`
 - Monthly summary: `<journal-dir>/<YYYY>/<YYYY><MM>-summary.md`
 
+`journal` is interactive: it opens your editor and asks whether to continue, so it needs a person at a terminal and is not available in [protocol mode](#protocol-mode).
+
 **Optional customisation file:**
 
 Place a `feedback-prompt.md` file inside your journal directory to
@@ -304,6 +310,27 @@ kwark models
 ```
 
 **Note:** Kwark uses Claude Sonnet 5 by default. You can select a different model with `--model` (see below).
+
+## Protocol mode
+
+Kwark is built on [WizLib](https://wizlib.steamwiz.io/) 5, which lets other programs run its commands through the WizLib app protocol instead of the command line. Running `kwark` with no command (optionally with app-level options such as `--config`) starts protocol mode: Kwark reads JSON-RPC requests, one per line, on standard input and writes the responses to standard output until the input ends.
+
+```bash
+echo '{"jsonrpc": "2.0", "id": 1, "method": "describe"}' | kwark
+```
+
+`describe` lists the commands and their inputs. A `run` request names a command, its inputs (by their long option names, such as `schema` or `api-key`) and the text it reads (`stream`, which replaces standard input). A command that is missing a required input, such as `extract` without `schema`, answers with a `needs` outcome naming what is missing instead of prompting. The interactive commands `chat` and `journal` are refused. See WizLib's protocol documentation for the details.
+
+## Migrating to Kwark 5 (WizLib 5)
+
+Kwark 5 moves to WizLib 5. The commands, their options and their output are unchanged, apart from these differences:
+
+- **Plain `kwark` starts protocol mode.** Kwark 4 ran a do-nothing default command when no command was given; Kwark 5 waits for protocol requests on standard input (see [Protocol mode](#protocol-mode)). Scripts and aliases must name a command.
+- **A missing `--schema` for `extract` prompts or exits 2.** At a terminal, Kwark asks for the schema file. Without one, it writes `missing schema: Schema file` to standard error and exits with status 2 (Kwark 4 printed `--schema/-S is required` and exited with status 1). Scripts that check for a non-zero status are unaffected.
+- **Command-line usage errors exit 2.** An unknown command or a leftover argument prints one line to standard error and exits with status 2, and nothing runs.
+- **`--help` shows descriptions.** `kwark --help` summarises each command, and each command's `--help` describes it and its options.
+
+The `kwark.ai` library API is unchanged.
 
 ## Library usage (`kwark.ai`)
 

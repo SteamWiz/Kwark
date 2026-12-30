@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 
 import yaml
 from wizlib.config_handler import ConfigHandler
+from wizlib.outcome import Failed
 from wizlib.test_case import WizLibTestCase
 
 from kwark import KwarkApp
@@ -29,6 +30,7 @@ RESULT = {'name': 'Zoë Acme', 'amount': 12.5, 'tags': ['a', 'b']}
 class TestExtractCommand(WizLibTestCase):
 
     def setUp(self):
+        super().setUp()
         self._tmp = tempfile.TemporaryDirectory()
         self.tmp = self._tmp.name
         self.yaml_schema = self._write('schema.yaml', yaml.safe_dump(SCHEMA))
@@ -36,6 +38,7 @@ class TestExtractCommand(WizLibTestCase):
 
     def tearDown(self):
         self._tmp.cleanup()
+        super().tearDown()
 
     def _write(self, name, content):
         path = os.path.join(self.tmp, name)
@@ -171,8 +174,10 @@ class TestExtractCommand(WizLibTestCase):
                 self.patchout() as out, \
                 self.patcherr(), \
                 patch(EXTRACT, m):
-            with self.assertRaises(KwarkAIError):
+            # WizLib 5 run() raises Failed, with the error as the cause
+            with self.assertRaises(Failed) as ctx:
                 self._make_app().parse_run('extract', '-S', self.yaml_schema)
+        self.assertIsInstance(ctx.exception.__cause__, KwarkAIError)
         self.assertEqual('', out.getvalue())
 
     def test_missing_schema_file(self):

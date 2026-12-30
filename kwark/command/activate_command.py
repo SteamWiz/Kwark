@@ -12,15 +12,15 @@ from wizlib.ui import Emphasis
 
 class ActivateCommand(AICommand):
     """Execute an AI prompt directly from standard input.
-    
+
     Unlike other commands that use predefined prompt templates, the activate
-    command treats the entire input text as the prompt to send to the AI.
-    This allows for flexible, ad-hoc AI queries without needing to create
-    prompt template files.
-    
-    Example:
-        echo "Tell a story about angels in the style of Mark Twain" | kwark activate
-    """
+    command treats the input text as the prompt to send to the AI. The input
+    may instead be YAML with a 'prompt', an optional 'file' to attach and an
+    optional 'mcp' list of MCP server commands. This allows for flexible,
+    ad-hoc AI queries without needing to create prompt template files."""
+
+    # Example:
+    #     echo "Tell a story about angels like Mark Twain" | kwark activate
 
     name = 'activate'
     require_input = True
@@ -80,45 +80,53 @@ class ActivateCommand(AICommand):
             raise Exception(
                 f"{wrapper.command} {' '.join(wrapper.args)}: {str(e)}")
 
-    def handle_vals(self):
-        """Override to parse YAML input and set up MCP toolset"""
-        super().handle_vals()
+    def prepare(self):
+        """Parse the YAML input and work out the MCP servers. Nothing is
+        started here: prepare() may run more than once and must have no
+        lasting side effects, so the MCP clients start in execute() (see
+        start_mcp())."""
+        super().prepare()
 
         # Parse YAML input for prompt, file, and MCP
         input_data = parse_yaml_input(
             self.app.stream.text)
         self.prompt_text = input_data['prompt']
         self.file_path = input_data.get('file')
-        
+
         # Get MCP servers from config file (kwark-mcp)
         config_mcp_list = self.app.config.get('kwark-mcp') or []
         config_mcp_servers = parse_mcp_servers(config_mcp_list)
-        
-        # Merge MCP servers from both sources
-        all_mcp_servers = config_mcp_servers + input_data['mcp_servers']
 
-        # Only initialize MCP if servers present
-        if all_mcp_servers:
+        # Merge MCP servers from both sources
+        self.mcp_servers = config_mcp_servers + input_data['mcp_servers']
+
+        if self.mcp_servers:
             # Fail clearly if the optional mcp extra is not installed
             from kwark.ai_services.mcp_client import require_mcp
             require_mcp()
 
-            # Create event loop for MCP operations
-            self.mcp_loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(self.mcp_loop)
+    def start_mcp(self):
+        """Start the MCP clients (connections and subprocesses) for the
+        servers found by prepare() and build the toolset. Called from
+        execute()."""
+        self.toolset = None  # Use default
+        self.mcp_loop = None
+        if not self.mcp_servers:
+            return
 
-            # Initialize MCP clients
-            mcp_clients = self._init_mcp_clients(all_mcp_servers)
+        # Create event loop for MCP operations
+        self.mcp_loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(self.mcp_loop)
 
-            # Create toolset with MCP clients
-            try:
-                self.toolset = AnthropicToolset(mcp_clients=mcp_clients)
-            except ValueError as e:
-                self.app.ui.send(f"Error: {e}", emphasis=Emphasis.ERROR)
-                self.toolset = AnthropicToolset()
-        else:
-            self.toolset = None  # Use default
-            self.mcp_loop = None
+        # Initialize MCP clients
+        mcp_clients = self._init_mcp_clients(self.mcp_servers)
+
+        # Create toolset with MCP clients
+        try:
+            self.toolset = AnthropicToolset(mcp_clients=mcp_clients)
+        except ValueError as e:
+            self.app.ui.send(f"Error: {e}", emphasis=Emphasis.ERROR)
+            self.toolset = AnthropicToolset()
 
     @cached_property
     def ai_service(self):
@@ -142,6 +150,9 @@ class ActivateCommand(AICommand):
                 not self.prompt_text.strip():
             self.status = "Error: No prompt text provided"
             return ""
+
+        # Start MCP clients, if any, before the AI service is created
+        self.start_mcp()
 
         # Get tool use limit from config (default 20)
         limit = (
