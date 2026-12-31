@@ -2,6 +2,27 @@
 
 <!-- version list -->
 
+## v5.0.0 (2026-12-31)
+
+### Continuous Integration
+
+- Pin steamwiz/actions reusable workflows to v1.1.0 (#37)
+  ([#38](https://github.com/SteamWiz/Kwark/pull/38),
+  [`21aa42b`](https://github.com/SteamWiz/Kwark/commit/21aa42b79cc36d52dbbba6d0d5cdeb3e4b663e66))
+
+### Features
+
+- Move to WizLib 5.0 (#39) ([#40](https://github.com/SteamWiz/Kwark/pull/40),
+  [`6bd8c35`](https://github.com/SteamWiz/Kwark/commit/6bd8c351c3f0b43b7233aeb530cc7ca43dd59439))
+
+### Breaking Changes
+
+- Kwark now requires WizLib 5. Running `kwark` with no command starts WizLib protocol mode instead
+  of a do-nothing default command. A missing `extract --schema` prompts at a terminal, or exits with
+  status 2 (`missing schema: Schema file`) without one, instead of status 1. Command-line usage
+  errors exit with status 2.
+
+
 ## v4.0.0 (2026-12-29)
 
 ### Features
